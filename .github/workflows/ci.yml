@@ -24,3 +24,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Check that the README diagram matches the router
+        run: node examples/architecture.mjs && git diff --exit-code docs/example.svg

@@ -42,7 +42,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "example": "npm run build && node examples/architecture.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
