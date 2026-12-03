@@ -51,8 +51,24 @@ export function windowAround(ports: Port[], margin: number): Window {
 }
 
 /**
+ * The fewest bends a route can still make from a point, moving in `direction`, to a point `dx`, `dy` away that it
+ * must enter moving in `inward`: the route uses each direction that it must move in at least once, and a route that
+ * ends moving the way it started and turns at all turns at least once more.
+ */
+function minBends(direction: number, dx: number, dy: number, inward: number): number {
+    let used = (1 << direction) | (1 << inward);
+    if (dx > 1e-6) used |= 1;
+    else if (dx < -1e-6) used |= 4;
+    if (dy > 1e-6) used |= 2;
+    else if (dy < -1e-6) used |= 8;
+    const count = (used & 1) + ((used >> 1) & 1) + ((used >> 2) & 1) + ((used >> 3) & 1);
+    return direction === inward ? (count > 1 ? count : 0) : count - 1;
+}
+
+/**
  * The cheapest route, by length plus a cost for each bend and cluster entry, from a source port to a target port. A*
- * over (grid node, direction) states: the heuristic is the Manhattan distance to the nearest target port.
+ * over (grid node, direction) states: the heuristic is the Manhattan distance and the fewest bends to the nearest
+ * target port.
  */
 export function search(grid: Grid, sources: Port[], targets: Port[], costs: SearchCosts, window?: Window): Point[] | undefined {
     const goals = new Map<number, Port[]>();
@@ -66,28 +82,41 @@ export function search(grid: Grid, sources: Port[], targets: Port[], costs: Sear
     // entries are part of a lower bound on the cost still to come. With nested clusters this keeps the search local.
     const [first, ...rest] = targets.map((t) => grid.clustersAround(t.out));
     const targetClusters = (first ?? []).filter((i) => rest.every((around) => around.includes(i)));
-    const heuristic = (p: Point) => {
+    const ends = targets.map((t) => ({ x: t.out.x, y: t.out.y, inward: (OUTWARD[t.side] + 2) % 4 }));
+    const heuristic = (x: number, y: number, direction: number) => {
         let entries = 0;
-        for (const i of targetClusters) if (!grid.inCluster(i, p)) entries++;
-        return Math.min(...targets.map((t) => Math.abs(t.out.x - p.x) + Math.abs(t.out.y - p.y))) + costs.cluster * entries;
+        for (const i of targetClusters) if (!grid.inCluster(i, { x, y })) entries++;
+        let least = Infinity;
+        for (const end of ends) {
+            const dx = end.x - x;
+            const dy = end.y - y;
+            const estimate = Math.abs(dx) + Math.abs(dy) + costs.bend * minBends(direction, dx, dy, end.inward);
+            if (estimate < least) least = estimate;
+        }
+        return least + costs.cluster * entries;
     };
 
     // A state is node * 4 + direction. A finished route is a state with the target port encoded past the states.
-    const best = new Map<number, number>();
-    const parent = new Map<number, number>();
+    const scratch = grid.scratch;
+    const stamp = ++scratch.stamp;
+    const { stamps, best, parent } = scratch;
     const heap = new MinHeap();
-    const stateCount = grid.xs.length * grid.ys.length * 4;
+    const width = grid.xs.length;
+    const stateCount = width * grid.ys.length * 4;
     const finished = new Map<number, { state: number; port: Port }>();
     const sourceOf = new Map<number, Port>();
 
     for (const port of sources) {
         const node = grid.node(port.out);
         if (node === undefined) continue;
-        const state = node * 4 + OUTWARD[port.side];
-        if (best.has(state)) continue;
-        best.set(state, 0);
+        const direction = OUTWARD[port.side];
+        const state = node * 4 + direction;
+        if (stamps[state] === stamp) continue;
+        stamps[state] = stamp;
+        best[state] = 0;
+        parent[state] = -1;
         sourceOf.set(state, port);
-        heap.push(state, heuristic(port.out));
+        heap.push(state, heuristic(port.out.x, port.out.y, direction));
     }
 
     let expansions = 0;
@@ -99,8 +128,9 @@ export function search(grid: Grid, sources: Port[], targets: Port[], costs: Sear
         if (++expansions > costs.maxExpansions) return undefined;
         const node = Math.floor(state / 4);
         const direction = state % 4;
-        const cost = best.get(state)!;
-        const here = grid.point(node);
+        const cost = best[state];
+        const hx = grid.xs[node % width];
+        const hy = grid.ys[Math.floor(node / width)];
 
         for (const port of goals.get(node) ?? []) {
             const inward = (OUTWARD[port.side] + 2) % 4;
@@ -112,30 +142,30 @@ export function search(grid: Grid, sources: Port[], targets: Port[], costs: Sear
 
         for (let turn = 0; turn < 4; turn++) {
             if (turn === (direction + 2) % 4) continue;
-            const next = grid.step(node, turn);
-            if (next === undefined) continue;
-            const there = grid.point(next);
-            if (window && (there.x < window.x0 || there.x > window.x1 || there.y < window.y0 || there.y > window.y1)) continue;
-            if (grid.blocked((here.x + there.x) / 2, (here.y + there.y) / 2)) continue;
-            const nextCost = cost + Math.abs(there.x - here.x) + Math.abs(there.y - here.y)
-                + (turn === direction ? 0 : costs.bend) + costs.cluster * grid.entries(here, there);
+            const entries = grid.stepCost(node, turn);
+            if (entries < 0) continue;
+            const next = grid.step(node, turn)!;
+            const tx = grid.xs[next % width];
+            const ty = grid.ys[Math.floor(next / width)];
+            if (window && (tx < window.x0 || tx > window.x1 || ty < window.y0 || ty > window.y1)) continue;
+            const nextCost = cost + Math.abs(tx - hx) + Math.abs(ty - hy) + (turn === direction ? 0 : costs.bend) + costs.cluster * entries;
             const nextState = next * 4 + turn;
-            const known = best.get(nextState);
-            if (known !== undefined && known <= nextCost) continue;
-            best.set(nextState, nextCost);
-            parent.set(nextState, state);
-            heap.push(nextState, nextCost + TIE_BREAK * heuristic(there));
+            if (stamps[nextState] === stamp && best[nextState] <= nextCost) continue;
+            stamps[nextState] = stamp;
+            best[nextState] = nextCost;
+            parent[nextState] = state;
+            heap.push(nextState, nextCost + TIE_BREAK * heuristic(tx, ty, turn));
         }
     }
     return undefined;
 }
 
-function rebuild(grid: Grid, parent: Map<number, number>, sourceOf: Map<number, Port>, last: number, target: Port): Point[] {
+function rebuild(grid: Grid, parent: Int32Array, sourceOf: Map<number, Port>, last: number, target: Port): Point[] {
     const nodes: Point[] = [];
     let state = last;
-    while (parent.has(state)) {
+    while (parent[state] >= 0) {
         nodes.push(grid.point(Math.floor(state / 4)));
-        state = parent.get(state)!;
+        state = parent[state];
     }
     nodes.push(grid.point(Math.floor(state / 4)));
     nodes.reverse();

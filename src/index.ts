@@ -50,11 +50,15 @@ export function routeConnectors(shapes: Shape[], connectors: Connector[], option
     for (const connector of valid) {
         let points: Point[] | undefined;
         for (const buffer of buffers) {
-            const sources = portsAt(buffer, connector.source);
-            const targets = portsAt(buffer, connector.target);
+            const grid = gridFor(buffer);
+            const sources = portsAt(buffer, connector.source).filter((port) => !grid.blocked(port.out.x, port.out.y));
+            const targets = portsAt(buffer, connector.target).filter((port) => !grid.blocked(port.out.x, port.out.y));
+            // A port that the buffer of a shape beside it covers leads nowhere, and a search without ports would
+            // look through the whole grid before it gives up.
+            if (sources.length === 0 || targets.length === 0) continue;
             // Near its ends first, which is where nearly every route lies, then anywhere.
-            points = search(gridFor(buffer), sources, targets, costs, windowAround([...sources, ...targets], o.windowMargin))
-                ?? search(gridFor(buffer), sources, targets, costs);
+            points = search(grid, sources, targets, costs, windowAround([...sources, ...targets], o.windowMargin))
+                ?? search(grid, sources, targets, costs);
             if (points) break;
         }
         if (!points) {
