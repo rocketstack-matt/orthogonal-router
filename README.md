@@ -28,3 +28,4 @@ const { routes, failed } = routeConnectors(
 | `clusterCrossingPenalty` | 400 | Cost of each cluster entry |
 | `spacing` | 6 | Distance between parallel segments on one track |
 | `maxExpansions` | 200000 | Search limit for one connector |
+| `windowMargin` | 400 | How far a route may first stray from the box around its ends; the whole diagram is searched only when that area has no route |

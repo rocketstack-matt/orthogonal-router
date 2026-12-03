@@ -31,6 +31,12 @@ class BoxIndex {
         const bucket = this.buckets.get(`${Math.floor(x / this.cell)},${Math.floor(y / this.cell)}`);
         return !!bucket && bucket.some((i) => inside(this.boxes[i], x, y));
     }
+
+    /** The indexes of the boxes around the point. */
+    around(x: number, y: number): number[] {
+        const bucket = this.buckets.get(`${Math.floor(x / this.cell)},${Math.floor(y / this.cell)}`);
+        return bucket ? bucket.filter((i) => inside(this.boxes[i], x, y)) : [];
+    }
 }
 
 /**
@@ -44,6 +50,7 @@ export class Grid {
     private readonly xIndex: Map<number, number>;
     private readonly yIndex: Map<number, number>;
     private readonly obstacles: BoxIndex;
+    private readonly clusterIndex: BoxIndex;
 
     constructor(obstacles: Box[], private readonly clusters: Box[], buffer: number, ports: Point[]) {
         const grown = obstacles.map((box) => ({
@@ -53,6 +60,7 @@ export class Grid {
             height: box.height + 2 * buffer,
         }));
         this.obstacles = new BoxIndex(grown);
+        this.clusterIndex = new BoxIndex(clusters);
         const xs = new Set<number>();
         const ys = new Set<number>();
         const all = [...grown, ...clusters];
@@ -113,10 +121,20 @@ export class Grid {
     /** The clusters that a step from `from` to `to` enters: those around its midpoint but not around its start. */
     entries(from: Point, to: Point): number {
         if (this.clusters.length === 0) return 0;
-        const mx = (from.x + to.x) / 2;
-        const my = (from.y + to.y) / 2;
         let count = 0;
-        for (const box of this.clusters) if (inside(box, mx, my) && !inside(box, from.x, from.y)) count++;
+        for (const i of this.clusterIndex.around((from.x + to.x) / 2, (from.y + to.y) / 2)) {
+            if (!inside(this.clusters[i], from.x, from.y)) count++;
+        }
         return count;
+    }
+
+    /** The indexes of the clusters around the point. */
+    clustersAround(point: Point): number[] {
+        return this.clusters.length === 0 ? [] : this.clusterIndex.around(point.x, point.y);
+    }
+
+    /** True when the cluster with this index is around the point. */
+    inCluster(index: number, point: Point): boolean {
+        return inside(this.clusters[index], point.x, point.y);
     }
 }

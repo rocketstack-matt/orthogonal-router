@@ -1,6 +1,6 @@
 import { Grid } from './grid.js';
 import { nudge, type RouteEnds } from './nudge.js';
-import { portsOf, search, type Port } from './search.js';
+import { portsOf, search, windowAround, type Port } from './search.js';
 import type { Connector, Point, RouteResult, RouterOptions, Shape, Side } from './types.js';
 
 export type { Box, Connector, ConnectorEnd, Point, RouteResult, RouterOptions, Shape, Side } from './types.js';
@@ -13,6 +13,7 @@ const DEFAULTS: Required<RouterOptions> = {
     clusterCrossingPenalty: 400,
     spacing: 6,
     maxExpansions: 200_000,
+    windowMargin: 400,
 };
 
 /**
@@ -49,7 +50,11 @@ export function routeConnectors(shapes: Shape[], connectors: Connector[], option
     for (const connector of valid) {
         let points: Point[] | undefined;
         for (const buffer of buffers) {
-            points = search(gridFor(buffer), portsAt(buffer, connector.source), portsAt(buffer, connector.target), costs);
+            const sources = portsAt(buffer, connector.source);
+            const targets = portsAt(buffer, connector.target);
+            // Near its ends first, which is where nearly every route lies, then anywhere.
+            points = search(gridFor(buffer), sources, targets, costs, windowAround([...sources, ...targets], o.windowMargin))
+                ?? search(gridFor(buffer), sources, targets, costs);
             if (points) break;
         }
         if (!points) {

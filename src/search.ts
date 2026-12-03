@@ -6,6 +6,8 @@ import type { Box, Point, Side } from './types.js';
 export const OUTWARD: Record<Side, number> = { right: 0, bottom: 1, left: 2, top: 3 };
 const DX = [1, 0, -1, 0];
 const DY = [0, 1, 0, -1];
+/** Weights the estimate a little, so that of the many routes with the same cost the search follows the one nearest the target. A route is at most 0.1% longer than the cheapest. */
+const TIE_BREAK = 1.001;
 
 export interface Port {
     side: Side;
@@ -33,11 +35,26 @@ export interface SearchCosts {
     maxExpansions: number;
 }
 
+/** The area a search may use. */
+export interface Window {
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+}
+
+/** The box around the ports, grown by `margin` on each side. */
+export function windowAround(ports: Port[], margin: number): Window {
+    const xs = ports.map((p) => p.out.x);
+    const ys = ports.map((p) => p.out.y);
+    return { x0: Math.min(...xs) - margin, y0: Math.min(...ys) - margin, x1: Math.max(...xs) + margin, y1: Math.max(...ys) + margin };
+}
+
 /**
  * The cheapest route, by length plus a cost for each bend and cluster entry, from a source port to a target port. A*
  * over (grid node, direction) states: the heuristic is the Manhattan distance to the nearest target port.
  */
-export function search(grid: Grid, sources: Port[], targets: Port[], costs: SearchCosts): Point[] | undefined {
+export function search(grid: Grid, sources: Port[], targets: Port[], costs: SearchCosts, window?: Window): Point[] | undefined {
     const goals = new Map<number, Port[]>();
     for (const port of targets) {
         const node = grid.node(port.out);
@@ -45,7 +62,15 @@ export function search(grid: Grid, sources: Port[], targets: Port[], costs: Sear
         goals.set(node, [...(goals.get(node) ?? []), port]);
     }
     if (goals.size === 0) return undefined;
-    const heuristic = (p: Point) => Math.min(...targets.map((t) => Math.abs(t.out.x - p.x) + Math.abs(t.out.y - p.y)));
+    // A route must enter each cluster that is around every target port and not around its current point, so those
+    // entries are part of a lower bound on the cost still to come. With nested clusters this keeps the search local.
+    const [first, ...rest] = targets.map((t) => grid.clustersAround(t.out));
+    const targetClusters = (first ?? []).filter((i) => rest.every((around) => around.includes(i)));
+    const heuristic = (p: Point) => {
+        let entries = 0;
+        for (const i of targetClusters) if (!grid.inCluster(i, p)) entries++;
+        return Math.min(...targets.map((t) => Math.abs(t.out.x - p.x) + Math.abs(t.out.y - p.y))) + costs.cluster * entries;
+    };
 
     // A state is node * 4 + direction. A finished route is a state with the target port encoded past the states.
     const best = new Map<number, number>();
@@ -90,6 +115,7 @@ export function search(grid: Grid, sources: Port[], targets: Port[], costs: Sear
             const next = grid.step(node, turn);
             if (next === undefined) continue;
             const there = grid.point(next);
+            if (window && (there.x < window.x0 || there.x > window.x1 || there.y < window.y0 || there.y > window.y1)) continue;
             if (grid.blocked((here.x + there.x) / 2, (here.y + there.y) / 2)) continue;
             const nextCost = cost + Math.abs(there.x - here.x) + Math.abs(there.y - here.y)
                 + (turn === direction ? 0 : costs.bend) + costs.cluster * grid.entries(here, there);
@@ -98,7 +124,7 @@ export function search(grid: Grid, sources: Port[], targets: Port[], costs: Sear
             if (known !== undefined && known <= nextCost) continue;
             best.set(nextState, nextCost);
             parent.set(nextState, state);
-            heap.push(nextState, nextCost + heuristic(there));
+            heap.push(nextState, nextCost + TIE_BREAK * heuristic(there));
         }
     }
     return undefined;

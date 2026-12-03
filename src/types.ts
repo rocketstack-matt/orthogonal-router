@@ -46,6 +46,11 @@ export interface RouterOptions {
     spacing?: number;
     /** The search steps allowed for one connector before it fails. Default 200000. */
     maxExpansions?: number;
+    /**
+     * How far a route may first stray from the box around its ends. Only when no route lies in that area does the
+     * search use the whole diagram. Default 400.
+     */
+    windowMargin?: number;
 }
 
 export interface RouteResult {
