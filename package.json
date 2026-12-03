@@ -1,0 +1,31 @@
+{
+  "name": "orthogonal-router",
+  "version": "0.1.0",
+  "description": "Routes connectors between rectangles in right angles, around obstacles, and spreads apart the lines that share a track. No dependencies.",
+  "license": "Apache-2.0",
+  "author": "Matthew Bain <matt@rocketstack.co>",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "sideEffects": false,
+  "keywords": ["orthogonal", "edge routing", "connector", "diagram", "graph", "layout", "manhattan", "libavoid"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "example": "node --experimental-strip-types examples/render.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
