@@ -4,6 +4,14 @@
   "description": "Routes connectors between rectangles in right angles, around obstacles, and spreads apart the lines that share a track. No dependencies.",
   "license": "Apache-2.0",
   "author": "Matthew Bain <matt@rocketstack.co>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rocketstack-matt/orthogonal-router.git"
+  },
+  "homepage": "https://github.com/rocketstack-matt/orthogonal-router#readme",
+  "bugs": {
+    "url": "https://github.com/rocketstack-matt/orthogonal-router/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -13,15 +21,27 @@
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "sideEffects": false,
-  "keywords": ["orthogonal", "edge routing", "connector", "diagram", "graph", "layout", "manhattan", "libavoid"],
-  "engines": { "node": ">=20" },
+  "keywords": [
+    "orthogonal",
+    "edge routing",
+    "connector",
+    "diagram",
+    "graph",
+    "layout",
+    "manhattan",
+    "libavoid"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "example": "node --experimental-strip-types examples/render.ts",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
