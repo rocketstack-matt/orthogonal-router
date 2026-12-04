@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeConnectors, type Box, type Point, type Shape } from '../src/index.ts';
+import { routeConnectors, spreadRoutes, type Box, type Point, type Shape } from '../src/index.ts';
 
 const crosses = (a: Point, b: Point, box: Box) =>
     Math.max(a.x, b.x) > box.x + 0.5 && Math.min(a.x, b.x) < box.x + box.width - 0.5
@@ -120,5 +120,29 @@ describe('routeConnectors', () => {
         expect(first.failed).toEqual([]);
         for (const c of connectors) check(shapes, first.routes.get(c.id)!, c.source.shape, c.target.shape);
         expect(routeConnectors(shapes, connectors).routes).toEqual(first.routes);
+    });
+
+    it('gives the same routes when the connectors are routed in parts and then spread', () => {
+        // Three lines leave the same side of a and share a track, so the spread moves them. Each part alone would
+        // build a grid without the ports of the other part.
+        const shapes: Shape[] = [
+            { id: 'a', x: 0, y: 0, width: 100, height: 50 },
+            { id: 'b', x: 300, y: 200, width: 100, height: 50 },
+            { id: 'c', x: 300, y: 320, width: 100, height: 50 },
+            { id: 'd', x: 160, y: 120, width: 60, height: 300 },
+            { id: 'e', x: 450, y: -150, width: 100, height: 50 },
+        ];
+        const connectors = [
+            { id: 'ab', source: { shape: 'a' }, target: { shape: 'b' } },
+            { id: 'ac', source: { shape: 'a' }, target: { shape: 'c' } },
+            { id: 'ae', source: { shape: 'a' }, target: { shape: 'e' } },
+            { id: 'cb', source: { shape: 'c' }, target: { shape: 'b' } },
+        ];
+        const whole = routeConnectors(shapes, connectors);
+        const parts = [['ab', 'cb'], ['ac', 'ae']].map((routeOnly) => routeConnectors(shapes, connectors, { spread: false, routeOnly }));
+        const joined = new Map(parts.flatMap((part) => [...part.routes]));
+        expect(parts.flatMap((part) => part.failed)).toEqual([]);
+        expect([...parts[0].routes.keys()].sort()).toEqual(['ab', 'cb']);
+        expect(spreadRoutes(shapes, connectors, joined)).toEqual(whole.routes);
     });
 });

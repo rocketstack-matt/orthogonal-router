@@ -34,9 +34,15 @@ export class MinHeap {
     }
 
     private swap(a: number, b: number): void {
-        [this.values[a], this.values[b]] = [this.values[b], this.values[a]];
-        [this.priorities[a], this.priorities[b]] = [this.priorities[b], this.priorities[a]];
-        [this.orders[a], this.orders[b]] = [this.orders[b], this.orders[a]];
+        const value = this.values[a];
+        this.values[a] = this.values[b];
+        this.values[b] = value;
+        const priority = this.priorities[a];
+        this.priorities[a] = this.priorities[b];
+        this.priorities[b] = priority;
+        const order = this.orders[a];
+        this.orders[a] = this.orders[b];
+        this.orders[b] = order;
     }
 
     private up(i: number): void {
