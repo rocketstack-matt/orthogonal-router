@@ -51,6 +51,16 @@ export interface RouterOptions {
      * search use the whole diagram. Default 400.
      */
     windowMargin?: number;
+    /**
+     * Spread apart the segments that share a track. Default true. Set false to route the connectors in parts, for
+     * example in several workers, and then join the parts with `spreadRoutes`.
+     */
+    spread?: boolean;
+    /**
+     * Route only the connectors with these ids. The other connectors still shape the grid, so each route is the one
+     * that a call over all the connectors gives. Default: route them all.
+     */
+    routeOnly?: string[];
 }
 
 export interface RouteResult {

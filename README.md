@@ -74,3 +74,9 @@ In the diagram:
 | `spacing` | 6 | Distance between parallel segments on one track |
 | `maxExpansions` | 200000 | Search limit for one connector |
 | `windowMargin` | 400 | How far a route may first stray from the box around its ends; the whole diagram is searched only when that area has no route |
+| `spread` | true | Spread apart the segments that share a track; set false when you route in parts |
+| `routeOnly` | all | Route only the connectors with these ids; the others still shape the grid |
+
+## Routing in parts
+
+Each connector is routed on its own, so a large diagram can be routed in several workers. Give each worker all the connectors, with `spread: false` and its part in `routeOnly`. Then join the parts and call `spreadRoutes(shapes, connectors, routes, options)` once. The result is the same as one `routeConnectors` call.
