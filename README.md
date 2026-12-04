@@ -80,3 +80,10 @@ In the diagram:
 ## Routing in parts
 
 Each connector is routed on its own, so a large diagram can be routed in several workers. Give each worker all the connectors, with `spread: false` and its part in `routeOnly`. Then join the parts and call `spreadRoutes(shapes, connectors, routes, options)` once. The result is the same as one `routeConnectors` call.
+
+## Releasing
+
+1. Set the new version in `package.json` with `npm version <version> --no-git-tag-version`, and merge it to `main`.
+2. Publish a GitHub release with the tag `v<version>`, for example `v0.2.0`.
+
+The `Publish` workflow then checks that the tag matches the version, runs the tests and the build, and publishes the package to npm with provenance. It uses npm trusted publishing, so it needs no npm token. The package's trusted publisher on npmjs.com must name this repository and the workflow file `publish.yml`.
